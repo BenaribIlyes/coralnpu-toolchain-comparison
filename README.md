@@ -3,7 +3,7 @@
 > Comprehensive analysis of neural network compilation toolchains for Google CoralNPU (RISC-V rv32imf_zve32x with vector extension).
 
 **Author:** Ilyes Benarib  
-**Institution:** INSA Toulouse - Projet Long (Long Project)  
+**Institution:** N7 Toulouse - Long Project  
 **Date:** March 2025
 
 ---
@@ -25,7 +25,7 @@
 
 ## Project Overview
 
-This research project systematically evaluates and compares different approaches for compiling neural networks to the **Google CoralNPU** target, a RISC-V based neural processing unit.
+This research project evaluates and compares different approaches for compiling neural networks to the **Google CoralNPU** target, a RISC-V based neural processing unit.
 
 ### Research Questions Addressed
 
@@ -59,7 +59,7 @@ Examine compiled binaries for:
 - **Binary size** optimization
 - **Instruction count** comparison
 
-### 3. Study IREE Compilation Pipeline
+### 3. Study IREE Compilation Pipeline and Intermediates Files Generated
 
 Understand how different ML frameworks are lowered through IREE:
 - PyTorch → Torch Dialect → Linalg → Vector → LLVM → RISC-V
@@ -156,7 +156,7 @@ projet_long/
 │   └── jax-ml.yml                     # JAX + Flax
 │
 ├── models/                            
-│   ├── mobilenet_comparison/           # ⭐ Main comparison framework
+│   ├── mobilenet_comparison/           # Main comparison framework
 │   │   ├── pytorch/                   # PyTorch export scripts
 │   │   │   ├── mobilenet_v1_partial.py
 │   │   │   ├── export_to_iree.py
@@ -455,7 +455,7 @@ pip install onnxruntime onnxruntime-extensions
 
 ## License
 
-This project is part of the **INSA Toulouse Long Project (Projet Long)** coursework.
+This project is part of the **ENSEEITH Toulouse Long Project (Projet Long)** coursework guided by Lubin Gauthier.
 
 ---
 
