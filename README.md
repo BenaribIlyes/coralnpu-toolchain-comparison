@@ -462,4 +462,4 @@ This project is part of the **ENSEEITH Toulouse Long Project (Projet Long)** cou
 ## Contact
 
 **Ilyes Benarib**  
-INSA Toulouse - 5th Year
+Toulouse-INP, ENSEEITH - Enginering Student
