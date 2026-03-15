@@ -1,0 +1,177 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{cite}
+
+\title{\textbf{Comparative Analysis of Neural Network Compilation Toolchains for RISC-V Vector Processors: LiteRT vs IREE on Google CoralNPU}}
+
+\author{
+	Ilyes Benarib \\
+	ENSEEIHT -- Toulouse INP \\
+	AI for Information Processing
+}
+
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	%--------------------------------------------------
+	\section*{Abstract}
+	%--------------------------------------------------
+	
+	Embedded artificial intelligence increasingly relies on specialized accelerators capable of executing neural network inference under strict constraints of power consumption, memory footprint, and computational throughput. Recent developments in the RISC-V ecosystem introduce vector extensions that enable efficient SIMD-style acceleration for machine learning workloads. However, the software toolchain used to deploy neural network models on such architectures strongly influences the achievable performance.
+	
+	This work presents a comparative study of two deployment strategies for neural network inference on the Google CoralNPU platform, which integrates a custom 32-bit RISC-V processor implementing the \texttt{rv32imf\_zve32x} vector extension. Two compilation approaches are evaluated: LiteRT, an interpreter-based runtime derived from TensorFlow Lite Micro, and IREE (Intermediate Representation Execution Environment), an MLIR-based ahead-of-time compiler generating native RISC-V executables.
+	
+	The analysis focuses on the deployment of an int8-quantized MobileNetV1 model (width multiplier 0.25, input resolution $56\times56$). Results show that the MLIR-based compilation pipeline significantly improves hardware utilization. Experimental results demonstrate that IREE produces binaries nearly two orders of magnitude smaller and achieves up to \textbf{35$\times$ higher vector instruction density}. These findings highlight the importance of compiler design in embedded machine learning systems and demonstrate that MLIR-based compilation provides an effective solution for maximizing performance on RISC-V vector processors.
+	
+	%--------------------------------------------------
+	\section{Objective and Motivation}
+	%--------------------------------------------------
+	
+	Edge computing platforms increasingly require efficient neural network inference capabilities while operating under strict constraints in memory footprint, energy consumption, and real-time latency. Embedded processors implementing RISC-V vector extensions represent an attractive solution for accelerating machine learning workloads while maintaining architectural openness and portability.
+	
+	The Google CoralNPU platform integrates a custom 32-bit RISC-V processor supporting the \texttt{rv32imf\_zve32x} vector extension. This extension enables SIMD-style operations capable of accelerating tensor computations such as convolutions, matrix multiplications, and element-wise transformations commonly used in neural networks.
+	
+	Despite these hardware capabilities, the achievable performance strongly depends on the software toolchain used to deploy the model. Two approaches are commonly used in embedded machine learning:
+	
+	\begin{itemize}
+		\item \textbf{Interpreter-based runtimes}, such as TensorFlow Lite Micro or LiteRT, which execute models using a generic runtime engine.
+		\item \textbf{Ahead-of-time compilers}, such as IREE, which generate architecture-specific native code.
+	\end{itemize}
+	
+	Interpreter runtimes provide flexibility and dynamic model loading but introduce runtime overhead. Conversely, ahead-of-time compilation allows aggressive optimization and direct mapping of tensor operations to hardware instructions. The objective of this work is therefore to evaluate the impact of these two deployment strategies on the efficiency of neural network inference on a RISC-V vector processor.
+	
+	%--------------------------------------------------
+	\section{Approach and Methodology}
+	%--------------------------------------------------
+	
+	Two toolchains targeting the CoralNPU platform were evaluated:
+	
+	\begin{itemize}
+		\item \textbf{LiteRT}: interpreter runtime derived from TensorFlow Lite Micro.
+		\item \textbf{IREE}: MLIR-based ahead-of-time compiler generating native RISC-V executables.
+	\end{itemize}
+	
+	\subsection{LiteRT Execution Pipeline}
+	
+	LiteRT executes neural networks using an interpreter-based runtime. Models are first converted to the TensorFlow Lite FlatBuffer format. During inference, the runtime iterates over the graph operators and dispatches each operation through a generic execution engine.
+	
+	Hardware accelerators can optionally be used through a \textit{delegate mechanism}. In this case, subgraphs supported by the CoralNPU backend are offloaded to the accelerator, while unsupported operators remain executed on the host processor. Although this approach offers flexibility and dynamic model loading, it introduces additional runtime overhead due to interpreter dispatch and runtime memory management.
+	
+	\subsection{IREE Compilation Pipeline}
+	
+	In contrast, the IREE toolchain compiles neural network models ahead-of-time using the MLIR compiler infrastructure. The compilation pipeline progressively lowers the model through multiple intermediate representations:
+	
+	\begin{center}
+		TFLite $\rightarrow$ TOSA MLIR $\rightarrow$ Linalg $\rightarrow$ Vector IR $\rightarrow$ RISC-V ELF
+	\end{center}
+	
+	The MLIR framework enables structured representation of tensor programs. In particular, the \textit{linalg} dialect expresses tensor-level operations such as convolutions and matrix multiplications, while the \textit{arith} dialect represents scalar arithmetic operations. These representations allow compiler passes to optimize and transform tensor workloads before lowering them into hardware-specific vector instructions.
+	
+	Within the IREE architecture, the compilation flow is structured into three major layers:
+	
+	\begin{itemize}
+		\item \textbf{FLOW}: models the tensor computation graph and partitions workloads.
+		\item \textbf{STREAM}: schedules execution across devices and manages asynchronous execution.
+		\item \textbf{HAL}: hardware abstraction layer responsible for buffer management and device execution.
+	\end{itemize}
+	
+	This layered architecture allows the compiler to decouple high-level tensor optimization from hardware-specific code generation.
+	
+	To integrate the pipeline into the CoralNPU environment, a custom Bazel rule named \texttt{iree\_tflite\_binary} was implemented, enabling automatic compilation of TensorFlow Lite models into native RISC-V executables.
+	
+	%--------------------------------------------------
+	\section{Results and Key Findings}
+	%--------------------------------------------------
+	
+	The comparison between LiteRT and IREE reveals significant differences in the generated binaries.
+	
+	\subsection{Binary Size}
+	
+	The LiteRT binary includes the interpreter runtime and associated execution framework, resulting in a binary size of approximately \textbf{5.9 MB}. In contrast, the IREE pipeline generates a compact native executable of approximately \textbf{17 KB}. This reduction highlights the impact of eliminating interpreter overhead through ahead-of-time compilation.
+	
+	\subsection{Instruction Count}
+	
+	Static analysis of the compiled binaries shows a large reduction in instruction count:
+	
+	\begin{itemize}
+		\item LiteRT: 28,249 instructions
+		\item IREE: 1,013 instructions
+	\end{itemize}
+	
+	The reduction results from the direct translation of neural network operators into optimized vector instructions rather than generic runtime dispatch mechanisms.
+	
+	\subsection{Vector Utilization}
+	
+	Vector instruction density provides a key indicator of how effectively the vector extension is used.
+	
+	\begin{itemize}
+		\item LiteRT: 233 vector instructions (0.8\%)
+		\item IREE: 281 vector instructions (27.7\%)
+	\end{itemize}
+	
+	This corresponds to approximately \textbf{35$\times$ higher vector instruction density} when using the IREE compilation pipeline. The results confirm that MLIR optimization passes effectively lower tensor operations into vector intrinsics compatible with the RISC-V vector extension.
+	
+	\subsection{Simulation and Analysis Tools}
+	
+	Binary analysis and execution validation were performed using the RISC-V instruction set simulator Mpact and hardware simulation tools such as Verilator. Mpact enables instruction-level simulation of compiled binaries and provides detailed statistics regarding instruction usage and vector utilization. Verilator allows cycle-accurate simulation of RTL hardware models, enabling validation of the CoralNPU architecture before FPGA deployment.
+	
+	%--------------------------------------------------
+	\section{Conclusion and Perspectives}
+	%--------------------------------------------------
+	
+	This work presented a comparative analysis of two neural network deployment strategies on a RISC-V vector processor implemented in the Google CoralNPU platform. The results demonstrate that MLIR-based ahead-of-time compilation significantly improves hardware utilization compared to interpreter-based runtimes.
+	
+	However, hardware validation on physical FPGA platforms remained limited. Integration of the CoralNPU RTL design with the FPGA boards available at ENSEEIHT required substantial hardware adaptation. As a result, large neural network models such as VGG or ResNet-18 could not be deployed on hardware during this study.
+	
+	Nevertheless, the software toolchain integration, documentation, and repositories produced during this project provide a solid foundation for future development. The project is expected to continue through upcoming internships, where future work will focus on deploying larger neural network models and validating their execution on hardware.
+	
+	%--------------------------------------------------
+
+	%--------------------------------------------------
+	
+	\begin{thebibliography}{9}
+		
+		\bibitem{llvm}
+		LLVM Project Documentation. \\
+		\url{https://llvm.org/docs/GettingStarted.html}
+		
+		\bibitem{mlir}
+		MLIR Documentation. \\
+		\url{https://mlir.llvm.org}
+		
+		\bibitem{iree}
+		IREE Documentation. \\
+		\url{https://iree.dev}
+		
+		\bibitem{coral}
+		Google Coral Documentation. \\
+		\url{https://developers.google.com/coral/guides}
+		
+		\bibitem{coralrepo}
+		Google CoralNPU GitHub Repository. \\
+		\url{https://github.com/google-coral/coralnpu}
+		
+		\bibitem{litert}
+		LiteRT Torch Integration Repository. \\
+		\url{https://github.com/google-ai-edge/litert-torch}
+		
+		\bibitem{springbok}
+		IREE RV32 Springbok Implementation. \\
+		\url{https://github.com/AmbiML/iree-rv32-springbok}
+		
+	\end{thebibliography}
+	
+	\vspace{0.5cm}
+	
+	\noindent\textbf{Acknowledgment:}  
+	This article was written and edited with the assistance of a large language model used for language correction and structural refinement.
+	
+\end{document}

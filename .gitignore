@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Environments
+.env
+.venv
+env/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IREE outputs
+*.vmfb
+*.mlir
+*.elf
+*.disasm
+
+# Bazel
+bazel-*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Temporary files
+*.tmp
+*.bak
+
+# Large binary files (optional - uncomment if you want to include compiled outputs)
+# !models/mobilenet_comparison/output/*.vmfb
